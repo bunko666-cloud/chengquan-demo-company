@@ -17,6 +17,9 @@ EXTDIR="$("$PG_CONFIG" --sharedir)/extension"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 chmod 755 "$WORK"
+# cargo-pgrx 會檢查 PGRX_HOME 存在；建置本身使用 --pg-config 指定的 PostgreSQL
+export PGRX_HOME="${PGRX_HOME:-$WORK/pgrx}"
+mkdir -p "$PGRX_HOME"
 
 install_from_dir() {
   local ext="$1" dir="$2"
@@ -56,7 +59,7 @@ for spec in lanque:v0.2.0 shihu:v0.1.0 heixiong:v0.1.1; do
   # 以系統管理員身分執行時，建置仍用原本使用者的 Rust 工具鏈
   if [[ "$(id -u)" == 0 && -n "${SUDO_USER:-}" && "$SUDO_USER" != root ]]; then
     chown -R "$SUDO_USER" "$WORK/src-$ext"
-    (cd "$WORK/src-$ext" && runuser -u "$SUDO_USER" -- cargo pgrx package --pg-config "$PG_CONFIG")
+    (cd "$WORK/src-$ext" && runuser -u "$SUDO_USER" -- env "PGRX_HOME=$PGRX_HOME" cargo pgrx package --pg-config "$PG_CONFIG")
   else
     (cd "$WORK/src-$ext" && cargo pgrx package --pg-config "$PG_CONFIG")
   fi
