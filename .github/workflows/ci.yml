@@ -69,4 +69,13 @@ jobs:
           grep -Eq "checks_passed +\\| 16" /tmp/dump.txt
           psql -h /tmp -p 55432 -d chengquan_dump -At -f sql/11_content_hash.sql > /tmp/sum_dump.txt
           diff -u <(grep -v "^demo_txn.anomaly_truth|" /tmp/sum_build.txt) <(grep -v "^demo_txn.anomaly_truth|" /tmp/sum_dump.txt)
+          if ! diff -q <(grep -v "^demo_txn.anomaly_truth|" /tmp/sum_build.txt) <(grep -v "^demo_txn.anomaly_truth|" /tmp/sum_dump.txt) >/dev/null; then
+            echo "== ext_result from SQL build"
+            psql -h /tmp -p 55432 -d chengquan_demo -Atc "select result_key, input_md5, result from demo_txn.ext_result order by 1"
+            echo "== ext_result from dump"
+            psql -h /tmp -p 55432 -d chengquan_dump -Atc "select result_key, input_md5, result from demo_txn.ext_result order by 1"
+            echo "== settings"
+            psql -h /tmp -p 55432 -d chengquan_demo -Atc "select name || '=' || setting from pg_settings where name in ('timezone','extra_float_digits','lc_numeric','server_version')"
+            exit 1
+          fi
           test "$(psql -h /tmp -p 55432 -d chengquan_dump -Atc 'select count(*) from demo_txn.anomaly_truth')" = 0
