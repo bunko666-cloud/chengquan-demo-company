@@ -1,0 +1,140 @@
+psql:sql/01_schema.sql:2: NOTICE:  drop cascades to 8 other objects
+DETAIL:  drop cascades to view demo_check.v_stock_balance
+drop cascades to view demo_check.v_ar_balance
+drop cascades to view demo_check.v_ap_balance
+drop cascades to view demo_check.v_gl_balance
+drop cascades to view demo_if.v_period_metrics
+drop cascades to view demo_check.v_reconcile
+drop cascades to view demo_check.v_audit_finding
+drop cascades to view demo_check.v_company_overview
+psql:sql/01_schema.sql:3: NOTICE:  drop cascades to 19 other objects
+DETAIL:  drop cascades to view demo_if.v_period
+drop cascades to view demo_if.v_sla
+drop cascades to view demo_if.v_daily_detail
+drop cascades to view demo_if.v_daily_arrays
+drop cascades to view demo_if.v_daily_invoice_array
+drop cascades to view demo_if.v_bizday_mask
+drop cascades to view demo_if.v_report_arrays
+drop cascades to view demo_if.v_bizday_tickets
+drop cascades to view demo_if.v_tech_day_ranges
+drop cascades to view demo_if.v_visit_effort
+drop cascades to view demo_if.v_ext_sla_stats
+drop cascades to view demo_if.v_ext_region_daily_stats
+drop cascades to view demo_if.v_ext_ticket_outlier_day
+drop cascades to view demo_if.v_ext_newbie_effort
+drop cascades to view demo_if.v_ext_load_response
+drop cascades to view demo_if.v_ext_missing_report
+drop cascades to view demo_if.v_ext_week49_slice
+drop cascades to view demo_if.v_ext_pivot_ddl
+drop cascades to view demo_if.v_doc_id
+psql:sql/01_schema.sql:4: NOTICE:  drop cascades to 21 other objects
+DETAIL:  drop cascades to table demo_txn.ticket
+drop cascades to table demo_txn.visit
+drop cascades to table demo_txn.visit_part
+drop cascades to table demo_txn.stock_move
+drop cascades to table demo_txn.purchase_order
+drop cascades to table demo_txn.purchase_order_line
+drop cascades to table demo_txn.goods_receipt
+drop cascades to table demo_txn.supplier_invoice
+drop cascades to table demo_txn.payment
+drop cascades to table demo_txn.invoice
+drop cascades to table demo_txn.invoice_line
+drop cascades to table demo_txn.receipt
+drop cascades to table demo_txn.payroll
+drop cascades to table demo_txn.cash_move
+drop cascades to table demo_txn.journal_line
+drop cascades to table demo_txn.legacy_sla_result
+drop cascades to table demo_txn.daily_report
+drop cascades to table demo_txn.ext_result
+drop cascades to table demo_txn.anomaly_truth
+drop cascades to function demo_txn.find_slot(text,timestamp with time zone,integer)
+drop cascades to function demo_txn.gen_visits()
+psql:sql/01_schema.sql:5: NOTICE:  drop cascades to 41 other objects
+DETAIL:  drop cascades to table demo_src.company
+drop cascades to table demo_src.work_hours
+drop cascades to table demo_src.holiday_name
+drop cascades to table demo_src.calendar_day
+drop cascades to table demo_src.legacy_holiday
+drop cascades to table demo_src.region
+drop cascades to table demo_src.employee
+drop cascades to table demo_src.technician_leave
+drop cascades to table demo_src.sla_policy
+drop cascades to table demo_src.customer
+drop cascades to table demo_src.contract
+drop cascades to table demo_src.service_type
+drop cascades to table demo_src.supplier
+drop cascades to table demo_src.part
+drop cascades to table demo_src.service_part_rule
+drop cascades to table demo_src.repair_part_pool
+drop cascades to table demo_src.account
+drop cascades to table demo_src.opening_stock
+drop cascades to table demo_src.opening_ar
+drop cascades to table demo_src.opening_ap
+drop cascades to table demo_src.opening_gl
+drop cascades to table demo_src.audit_param
+drop cascades to table demo_src.gen_param
+drop cascades to table demo_src.gen_demand_event
+drop cascades to table demo_src.gen_tech_factor
+drop cascades to table demo_src.stock_move_kind
+drop cascades to table demo_src.invoice_line_kind
+drop cascades to function demo_src.u(text)
+drop cascades to function demo_src.p(text)
+drop cascades to function demo_src.holidays()
+drop cascades to function demo_src.legacy_holidays()
+drop cascades to function demo_src.wm_add(timestamp with time zone,numeric)
+drop cascades to function demo_src.wm_between(timestamp with time zone,timestamp with time zone,date[])
+drop cascades to function demo_src.norm(timestamp with time zone)
+drop cascades to function demo_src.next_morning(date)
+drop cascades to function demo_src.local_time(timestamp with time zone)
+drop cascades to function demo_src.local_date(timestamp with time zone)
+drop cascades to function demo_src.roll_forward(date)
+drop cascades to function demo_src.roll_back(date)
+drop cascades to function demo_src.tech_factor(text)
+drop cascades to function demo_src.repair_pick(text)
+== 對帳 v_reconcile
+ check_id |                   check_name                   |   left_value   | right_value | difference | passed 
+----------+------------------------------------------------+----------------+-------------+------------+--------
+ R1       | 庫存數量：期初＋收料－領用＝期末庫存           |            450 |         450 |          0 | t
+ R10      | 存貨金額：期末庫存＝總帳 1231                  |         157645 |      157645 |          0 | t
+ R11a     | 陣列：石虎合計每日報修陣列＝報修單張數         |           1074 |        1074 |          0 | t
+ R11b     | 陣列：石虎合計每日帳單陣列＝帳單淨額           |        2535456 |     2535456 |          0 | t
+ R12      | 技師時段：原始秒數＝藍鵲合併秒數＋兩兩重疊秒數 | 6291000.000000 |     6291000 |   0.000000 | t
+ R13      | 日報：有交日報的日子，日報件數＝實際完工件數   |           1027 |        1027 |          0 | t
+ R14      | 期間：日期超出期間或到府不在營業時間的筆數     |              0 |           0 |          0 | t
+ R2       | 零件領用：到府用料＝庫存異動領用               |           1557 |        1557 |          0 | t
+ R3a      | 應收：帳單－收款＝應收餘額                     |         214174 |      214174 |          0 | t
+ R3b      | 應收：應收餘額＝總帳 1131                      |         214174 |      214174 |          0 | t
+ R4       | 應付：應付餘額＝總帳 2101                      |         271055 |      271055 |          0 | t
+ R5       | 現金：期初＋現金異動＝總帳 1101                |        1523923 |     1523923 |          0 | t
+ R6       | 營收：總帳淨營收＝帳單淨額合計                 |        2535456 |     2535456 |          0 | t
+ R7       | 帳單完整：完工到府未開單或重複開單的筆數       |              0 |           0 |          0 | t
+ R8       | 扣款：扣款行數＝舊系統判定超時的合約單數       |              3 |           3 |          0 | t
+ R9       | 分錄平衡：借貸不等的分錄數                     |              0 |           0 |          0 | t
+
+== 總覽 v_company_overview
+-[ RECORD 1 ]------------+-------------------------
+company                  | 澄泉居家服務股份有限公司
+period_start             | 2026-10-01
+period_end               | 2026-12-31
+tickets                  | 1074
+visits                   | 1139
+revenue                  | 2535456
+revenue_subledger        | 2535456
+cogs                     | 682285
+ar                       | 214174
+ap                       | 271055
+ending_inventory         | 157645
+ending_cash              | 1523923
+contract_breaches        | 0
+contract_legacy_breaches | 3
+checks_passed            | 16
+checks_total             | 16
+
+== 資料量
+   schema   | relkind | objects 
+------------+---------+---------
+ demo_check | v       |       7
+ demo_if    | v       |      20
+ demo_src   | r       |      27
+ demo_txn   | r       |      19
+

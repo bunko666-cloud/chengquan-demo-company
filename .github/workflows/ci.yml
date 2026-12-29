@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-and-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install PostgreSQL 19
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl ca-certificates gnupg lsb-release
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc --fail https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y postgresql-19 postgresql-server-dev-19 build-essential libclang-dev clang pkg-config libssl-dev
+          /usr/lib/postgresql/19/bin/postgres --version
+          uname -m
+
+      - name: Install Rust and cargo-pgrx
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo install cargo-pgrx --version 0.19.5 --locked
+          cargo pgrx --version
+
+      - name: Install the four extensions
+        run: sudo env "PATH=$PATH" ./install_extensions.sh /usr/lib/postgresql/19/bin/pg_config
+
+      - name: Start a private PostgreSQL 19 cluster
+        run: |
+          PGBIN=/usr/lib/postgresql/19/bin
+          "$PGBIN/initdb" -D /tmp/chengquan-pgdata -U "$USER" --auth=trust -E UTF8 --locale=C.UTF-8
+          "$PGBIN/pg_ctl" -D /tmp/chengquan-pgdata -o "-p 55432 -k /tmp -c listen_addresses=''" -l /tmp/chengquan-pg.log -w start
+          createdb -h /tmp -p 55432 chengquan_demo
+          for ext in lanque chifusongshu shihu heixiong; do
+            psql -h /tmp -p 55432 -d chengquan_demo -v ON_ERROR_STOP=1 -c "CREATE EXTENSION $ext"
+          done
+
+      - name: Build from SQL and check answers
+        run: |
+          ./build.sh -h /tmp -p 55432 -d chengquan_demo --answers | tee /tmp/build.txt
+          grep -Eq "checks_passed +\\| 16" /tmp/build.txt
+          grep -Eq "checks_total +\\| 16" /tmp/build.txt
+          grep -Eq "^ +20 \\| +20 \\| +0 \\| +0" /tmp/build.txt
+          psql -h /tmp -p 55432 -d chengquan_demo -At -f sql/11_content_hash.sql > /tmp/sum_build.txt
+
+      - name: Rebuild and confirm the result is identical
+        run: |
+          ./build.sh -h /tmp -p 55432 -d chengquan_demo --answers > /dev/null
+          psql -h /tmp -p 55432 -d chengquan_demo -At -f sql/11_content_hash.sql > /tmp/sum_rebuild.txt
+          diff -u /tmp/sum_build.txt /tmp/sum_rebuild.txt
+
+      - name: Load the dump and confirm it matches the build
+        run: |
+          createdb -h /tmp -p 55432 chengquan_dump
+          for ext in lanque chifusongshu shihu heixiong; do
+            psql -h /tmp -p 55432 -d chengquan_dump -v ON_ERROR_STOP=1 -c "CREATE EXTENSION $ext"
+          done
+          ./load_dump.sh -h /tmp -p 55432 -d chengquan_dump | tee /tmp/dump.txt
+          grep -Eq "checks_passed +\\| 16" /tmp/dump.txt
+          psql -h /tmp -p 55432 -d chengquan_dump -At -f sql/11_content_hash.sql > /tmp/sum_dump.txt
+          diff -u <(grep -v "^demo_txn.anomaly_truth|" /tmp/sum_build.txt) <(grep -v "^demo_txn.anomaly_truth|" /tmp/sum_dump.txt)
+          test "$(psql -h /tmp -p 55432 -d chengquan_dump -Atc 'select count(*) from demo_txn.anomaly_truth')" = 0
