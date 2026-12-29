@@ -20,6 +20,9 @@ chmod 755 "$WORK"
 # cargo-pgrx 會檢查 PGRX_HOME 存在；建置本身使用 --pg-config 指定的 PostgreSQL
 export PGRX_HOME="${PGRX_HOME:-$WORK/pgrx}"
 mkdir -p "$PGRX_HOME"
+if [[ ! -f "$PGRX_HOME/config.toml" ]]; then
+  printf '[configs]\npg19 = "%s"\n' "$(command -v "$PG_CONFIG" || echo "$PG_CONFIG")" > "$PGRX_HOME/config.toml"
+fi
 
 install_from_dir() {
   local ext="$1" dir="$2"
