@@ -16,6 +16,7 @@ LIBDIR="$("$PG_CONFIG" --pkglibdir)"
 EXTDIR="$("$PG_CONFIG" --sharedir)/extension"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
+chmod 755 "$WORK"
 
 install_from_dir() {
   local ext="$1" dir="$2"
@@ -52,7 +53,13 @@ for spec in lanque:v0.2.0 shihu:v0.1.0 heixiong:v0.1.1; do
   curl -fsSL -o "$WORK/$ext.tar.gz" "https://github.com/bunko666-cloud/$ext/archive/refs/tags/$tag.tar.gz"
   mkdir -p "$WORK/src-$ext"
   tar -xzf "$WORK/$ext.tar.gz" -C "$WORK/src-$ext" --strip-components=1
-  (cd "$WORK/src-$ext" && cargo pgrx package --pg-config "$PG_CONFIG")
+  # 以系統管理員身分執行時，建置仍用原本使用者的 Rust 工具鏈
+  if [[ "$(id -u)" == 0 && -n "${SUDO_USER:-}" && "$SUDO_USER" != root ]]; then
+    chown -R "$SUDO_USER" "$WORK/src-$ext"
+    (cd "$WORK/src-$ext" && runuser -u "$SUDO_USER" -- cargo pgrx package --pg-config "$PG_CONFIG")
+  else
+    (cd "$WORK/src-$ext" && cargo pgrx package --pg-config "$PG_CONFIG")
+  fi
   install_from_dir "$ext" "$WORK/src-$ext/target"
 done
 
